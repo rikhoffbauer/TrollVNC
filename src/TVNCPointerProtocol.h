@@ -5,6 +5,29 @@
 #include <math.h>
 
 #define TVNC_POINTER_NOTIFICATION "com.82flex.trollvnc.device-pointer.v1"
+#define TVNC_POINTER_STATUS_NOTIFICATION "com.82flex.trollvnc.device-pointer.status.v2"
+#define TVNC_POINTER_STATUS_TIMEOUT 4u
+
+enum {
+    TVNC_POINTER_STATUS_LISTENING = 1u << 0,
+    TVNC_POINTER_STATUS_WINDOW = 1u << 1,
+    TVNC_POINTER_STATUS_SCENE = 1u << 2,
+    TVNC_POINTER_STATUS_HOSTED = 1u << 3,
+    TVNC_POINTER_STATUS_VISIBLE = 1u << 4,
+    TVNC_POINTER_STATUS_ERROR = 1u << 5,
+    TVNC_POINTER_STATUS_FALLBACK = 1u << 6,
+};
+
+static inline uint64_t TVNCPointerStatusEncode(uint32_t flags, uint32_t now) {
+    return ((uint64_t)now << 32) | flags;
+}
+static inline bool TVNCPointerStatusIsFresh(uint64_t state, uint32_t now) {
+    return (uint32_t)(now - (uint32_t)(state >> 32)) < TVNC_POINTER_STATUS_TIMEOUT;
+}
+static inline uint32_t TVNCPointerStatusFlags(uint64_t state) {
+    return (uint32_t)state;
+}
+
 #define TVNC_POINTER_TIMEOUT 5u
 #define TVNC_POINTER_TIME_MASK UINT32_C(0x3fffffff)
 

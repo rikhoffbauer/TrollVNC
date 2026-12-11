@@ -3,6 +3,13 @@
 #include <cmath>
 
 int main() {
+    const uint32_t flags = TVNC_POINTER_STATUS_LISTENING | TVNC_POINTER_STATUS_HOSTED;
+    const uint64_t renderer = TVNCPointerStatusEncode(flags, 100);
+    assert(TVNCPointerStatusFlags(renderer) == flags);
+    assert(TVNCPointerStatusIsFresh(renderer, 103));
+    assert(!TVNCPointerStatusIsFresh(renderer, 104));
+    assert(TVNCPointerStatusIsFresh(TVNCPointerStatusEncode(flags, UINT32_MAX), 1));
+
     assert(TVNCUnit(-1, 100) == 0);
     assert(TVNCUnit(99, 100) == 1);
     assert(TVNCUnit(200, 100) == 1);

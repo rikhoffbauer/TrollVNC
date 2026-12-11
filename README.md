@@ -225,13 +225,20 @@ TrollVNC does not draw a cursor by default; most VNC viewers render their own po
 touch-through pointer appears on the actual iPad or iPhone display when a controlling
 VNC client moves or presses its mouse. The existing touch, Home, Power and scroll
 mappings are unchanged. The pointer uses the same scale/orientation mapping as
-the touchscreen input and hides after five seconds of inactivity, on controller
-disconnect, or on server shutdown.
+the touchscreen input. It stays at the last pointer position while the controlling
+client is connected, and hides on disconnect, server shutdown, or when the
+server heartbeat has been missing for five seconds.
 
 The SpringBoard overlay is included in the rootful, rootless and RootHide packages.
 Respring once after installation/upgrading and ensure jailbreak tweak injection is
 enabled. No SpringBoard tweak is shipped in the TrollStore/bootstrap or simulator
 package.
+
+The daemon logs renderer status (listener, window, scene, hosted, visible, error
+and fallback). A missing renderer heartbeat indicates that SpringBoard has not
+loaded the current tweak; check ElleKit, Choicy and respring status. A visible
+status means UIKit has unhidden the window, not that physical pixels have been
+independently verified.
 
 - Settings → TrollVNC → Show Pointer on Device; CLI: `-P on|off`.
 - Managed configuration: `DevicePointer` boolean (managed CI default: true).
@@ -249,8 +256,12 @@ keyboard mappings are unchanged.
 
 If device creation or report submission fails, the server logs the failure and
 falls back to touch input and the on-device overlay (where installed). The virtual
-device is released when its controlling client disconnects. Native HID availability,
-absolute-coordinate mapping, cursor visibility, and hover effects depend on the
+device is released when its controlling client disconnects. When **Show Pointer
+on Device** is also enabled, the visible overlay stays active even if native
+reports are accepted. Disable the overlay separately if a real
+native pointer is visible and you prefer to use only that pointer.
+
+Native HID availability, absolute-coordinate mapping, cursor visibility, and hover effects depend on the
 device and iPadOS version. Successful report submission does not prove that the OS
 renders a native pointer. Disable Native Mouse if its cursor is absent or misaligned
 and use the physical-screen overlay instead. Bootstrap installations have no

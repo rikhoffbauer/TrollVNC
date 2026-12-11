@@ -2,6 +2,14 @@
 
 All notable changes to TrollVNC are documented here.
 
+## [3.2-274] – 2026-12-11
+
+### Fixed
+- Correct SpringBoard system-window classification and explicitly register the overlay's display context, with a scene-managed fallback.
+- Keep the pointer visible while its controlling client remains connected; expire state if the daemon stops publishing.
+- Publish a renderer heartbeat and diagnostic flags to distinguish tweak injection, window creation, context registration and visibility failures.
+- Preserve the requested visible overlay even when native HID reports are accepted; report native HID creation failures explicitly.
+
 ## [3.2-273] – 2026-12-11
 
 ### Added
