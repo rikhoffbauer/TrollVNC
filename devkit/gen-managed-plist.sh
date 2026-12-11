@@ -64,6 +64,8 @@ add_bool OrientationPadFix     "${TVNC_ORIENTATION_PAD_FIX:-}"
 add_bool NaturalScroll         "${TVNC_NATURAL_SCROLL:-}"
 add_bool AutoAssistEnabled     "${TVNC_AUTO_ASSIST_ENABLED:-}"
 add_bool ServerCursor          "${TVNC_SERVER_CURSOR:-}"
+add_bool DevicePointer         "${TVNC_DEVICE_POINTER:-true}"
+add_bool NativeMouse           "${TVNC_NATIVE_MOUSE:-false}"
 add_bool BonjourEnabled        "${TVNC_BONJOUR_ENABLED:-}"
 add_bool KeyLogging            "${TVNC_KEY_LOGGING:-}"
 

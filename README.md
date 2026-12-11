@@ -14,7 +14,7 @@ TrollVNC is a VNC server for iOS devices, allowing remote access and control of 
 - Tunable scroll wheel gestures and natural direction toggle.
 - UTF‑8 Clipboard sync (UltraVNC).
 - Orientation sync and rotation-aware input mapping.
-- Optional server-side cursor overlay.
+- Optional VNC cursor, physical-screen pointer, and experimental native HID mouse.
 - Classic VNC authentication with full-access and view-only passwords.
 - Built-in HTTP/WebSockets for browser access (HTTPS/WSS supported).
 - Enable secure WebSocket connections without pain.
@@ -218,6 +218,44 @@ When `-O on` is set, TrollVNC tracks iOS interface orientation and rotates the o
 ## Server-Side Cursor
 
 TrollVNC does not draw a cursor by default; most VNC viewers render their own pointer. If your viewer expects the server to render a cursor, enable it with `-U on`.
+
+## Physical-Screen Pointer (jailbroken devices)
+
+**Show Pointer on Device** is enabled by default in jailbreak packages. A circular,
+touch-through pointer appears on the actual iPad or iPhone display when a controlling
+VNC client moves or presses its mouse. The existing touch, Home, Power and scroll
+mappings are unchanged. The pointer uses the same scale/orientation mapping as
+the touchscreen input and hides after five seconds of inactivity, on controller
+disconnect, or on server shutdown.
+
+The SpringBoard overlay is included in the rootful, rootless and RootHide packages.
+Respring once after installation/upgrading and ensure jailbreak tweak injection is
+enabled. No SpringBoard tweak is shipped in the TrollStore/bootstrap or simulator
+package.
+
+- Settings → TrollVNC → Show Pointer on Device; CLI: `-P on|off`.
+- Managed configuration: `DevicePointer` boolean (managed CI default: true).
+- `ServerCursor` / `-U` is independent and only affects the VNC viewer.
+  If two pointers are visible in the viewer, disable its own cursor if supported.
+
+### Native Mouse (experimental)
+
+Enable **Native Mouse (Experimental)** in TrollVNC settings, use `-J on` on the
+command line, or set `NativeMouse=true` in managed preferences. This attempts
+to register a virtual absolute-position HID mouse. Movement, left/right/middle
+buttons, and vertical/horizontal wheel input are sent as HID reports. In native
+mode, right and middle buttons no longer trigger Home and Power. The existing
+keyboard mappings are unchanged.
+
+If device creation or report submission fails, the server logs the failure and
+falls back to touch input and the on-device overlay (where installed). The virtual
+device is released when its controlling client disconnects. Native HID availability,
+absolute-coordinate mapping, cursor visibility, and hover effects depend on the
+device and iPadOS version. Successful report submission does not prove that the OS
+renders a native pointer. Disable Native Mouse if its cursor is absent or misaligned
+and use the physical-screen overlay instead. Bootstrap installations have no
+SpringBoard overlay fallback. CI tests the report protocol and package contents;
+physical-device testing is still needed for the private UIKit/HID runtime behavior.
 
 ## Authentication
 
@@ -444,7 +482,7 @@ TrollVNC can be preconfigured via a bundled `Managed.plist` for supervised or fl
   - `ReverseRepeaterID` (numeric ID for UltraVNC Repeater Mode II)
 
 - Booleans:
-  - `Enabled`, `ClipboardEnabled`, `ViewOnly`, `OrientationSync`, `OrientationPadFix`, `NaturalScroll`, `ServerCursor`, `KeyLogging`, `AutoAssistEnabled`, `BonjourEnabled`, `FileTransferEnabled`, `SingleNotifEnabled`, `ClientNotifsEnabled`
+  - `Enabled`, `ClipboardEnabled`, `ViewOnly`, `OrientationSync`, `OrientationPadFix`, `NaturalScroll`, `ServerCursor`, `DevicePointer`, `NativeMouse`, `KeyLogging`, `AutoAssistEnabled`, `BonjourEnabled`, `FileTransferEnabled`, `SingleNotifEnabled`, `ClientNotifsEnabled`
 
 - `LaunchAtLogin`: `true` | `false` | custom app ID (e.g., `com.zqbb.Dopamine-roothide`)
   - Whether to start TrollVNC at login; if set to a custom app ID, it launches that app instead.
@@ -564,6 +602,8 @@ In the workflow-managed build, the following keys are fixed to safe defaults:
 - `NaturalScroll=false`
 - `AutoAssistEnabled=false`
 - `ServerCursor=false`
+- `DevicePointer=true` (jailbreak packages)
+- `NativeMouse=false`
 - `BonjourEnabled=false`
 - `KeyLogging=false`
 

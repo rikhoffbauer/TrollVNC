@@ -223,3 +223,9 @@
 
 
 "To unblock previously blocked clients, restart the VNC service. The temporary block list is cleared on service restart." = "";
+
+"Device Pointer" = "Device Pointer";
+"Show Pointer on Device" = "Show Pointer on Device";
+"Show a touch-through pointer on the physical iPad or iPhone while remotely controlling it. Requires the SpringBoard tweak and a respring after installation." = "Show a touch-through pointer on the physical iPad or iPhone while remotely controlling it. Requires the SpringBoard tweak and a respring after installation.";
+"Native Mouse (Experimental)" = "Native Mouse (Experimental)";
+"Experimental: use a native virtual HID mouse instead of touch gestures. Native pointer compatibility depends on iPadOS. If the HID API fails, touch controls and the device pointer are used instead." = "Experimental: use a native virtual HID mouse instead of touch gestures. Native pointer compatibility depends on iPadOS. If the HID API fails, touch controls and the device pointer are used instead.";

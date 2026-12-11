@@ -1,4 +1,4 @@
-export PACKAGE_VERSION := 3.2-272
+export PACKAGE_VERSION := 3.2-273
 export THEOS_PACKAGE_SCHEME
 
 ifeq ($(THEOS_DEVICE_SIMULATOR),1)
@@ -27,6 +27,7 @@ trollvncserver_FILES += src/BulletinManager.mm
 trollvncserver_FILES += src/ClipboardManager.mm
 trollvncserver_FILES += src/ScreenCapturer.mm
 trollvncserver_FILES += src/STHIDEventGenerator.mm
+trollvncserver_FILES += src/TVNCDevicePointer.mm
 trollvncserver_FILES += src/OhMyJetsam.mm
 
 trollvncserver_CFLAGS += -fobjc-arc
@@ -118,6 +119,13 @@ include $(THEOS_MAKE_PATH)/tool.mk
 
 SUBPROJECTS += prefs/TrollVNCPrefs
 SUBPROJECTS += prefs/CCTrollVNC
+
+# SpringBoard tweak injection is unavailable in standalone bootstrap/simulator builds.
+ifneq ($(THEOS_DEVICE_SIMULATOR),1)
+ifneq ($(THEBOOTSTRAP),1)
+SUBPROJECTS += tweaks/DevicePointer
+endif
+endif
 
 ifeq ($(THEBOOTSTRAP),1)
 SUBPROJECTS += app/TrollVNC

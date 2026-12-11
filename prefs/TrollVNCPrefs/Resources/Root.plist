@@ -477,6 +477,46 @@
 			<false/>
 		</dict>
 
+		<!-- Physical-screen pointer and native mouse -->
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Device Pointer</string>
+			<key>footerText</key>
+			<string>Show a touch-through pointer on the physical iPad or iPhone while remotely controlling it. Requires the SpringBoard tweak and a respring after installation.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>defaults</key>
+			<string>com.82flex.trollvnc</string>
+			<key>key</key>
+			<string>DevicePointer</string>
+			<key>label</key>
+			<string>Show Pointer on Device</string>
+			<key>default</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Experimental: use a native virtual HID mouse instead of touch gestures. Native pointer compatibility depends on iPadOS. If the HID API fails, touch controls and the device pointer are used instead.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>defaults</key>
+			<string>com.82flex.trollvnc</string>
+			<key>key</key>
+			<string>NativeMouse</string>
+			<key>label</key>
+			<string>Native Mouse (Experimental)</string>
+			<key>default</key>
+			<false/>
+		</dict>
+
 		<!-- Wheel Step (px) -->
 		<dict>
 			<key>cell</key>

@@ -90,7 +90,12 @@ jobs:
           # Install xcbeautify for build output formatting
           # Install ldid for iOS code signing
           # Install 7zip for compression
-          brew install xcbeautify ldid-procursus p7zip make
+          brew install xcbeautify ldid-procursus p7zip make dpkg
+
+      - name: Test pointer report protocol
+        run: |
+          xcrun clang++ -std=c++17 -Wall -Wextra -Werror tests/pointer_protocol_test.cpp -o /tmp/tvnc-pointer-test
+          /tmp/tvnc-pointer-test
 
       - name: Checkout roothide/theos
         uses: actions/checkout@v4
@@ -153,6 +158,8 @@ jobs:
           TVNC_NATURAL_SCROLL: false
           TVNC_AUTO_ASSIST_ENABLED: false
           TVNC_SERVER_CURSOR: false
+          TVNC_DEVICE_POINTER: true
+          TVNC_NATIVE_MOUSE: false
           TVNC_BONJOUR_ENABLED: false
           TVNC_KEY_LOGGING: false
           TVNC_FULL_PASSWORD: ${{ secrets.TVNC_FULL_PASSWORD }}
@@ -199,9 +206,10 @@ jobs:
             else
               ar -t "$package"
               ar -p "$package" debian-binary | grep -Fx '2.0'
-              if command -v dpkg-deb >/dev/null 2>&1; then
-                dpkg-deb --info "$package"
-              fi
+              dpkg-deb --info "$package"
+              package_contents=$(dpkg-deb --contents "$package")
+              printf '%s\n' "$package_contents" | grep -E '/TrollVNCDevicePointer\.dylib$'
+              printf '%s\n' "$package_contents" | grep -E '/TrollVNCDevicePointer\.plist$'
             fi
             cp "$package" "artifacts/packages-$SCHEME/"
             shasum -a 256 "$package"

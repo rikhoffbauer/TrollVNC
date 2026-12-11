@@ -52,6 +52,7 @@
 #import "PSAssistiveTouchSettingsDetail.h"
 #import "STHIDEventGenerator.h"
 #import "ScreenCapturer.h"
+#import "TVNCDevicePointer.h"
 
 #define LocalizedString(key, comment, bundle, table)                                                                   \
     (NSLocalizedStringFromTableInBundle((key), (table), (bundle), (comment)) ?: (key))
@@ -99,6 +100,12 @@ static BOOL gWheelNaturalDir = NO;        // natural scroll direction (invert de
 static int gModMapScheme = 0;
 static BOOL gAutoAssistEnabled = NO;
 static BOOL gCursorEnabled = NO;
+#if TARGET_OS_SIMULATOR || defined(THEBOOTSTRAP)
+static BOOL gDevicePointerEnabled = NO;
+#else
+static BOOL gDevicePointerEnabled = YES;
+#endif
+static BOOL gNativeMouseEnabled = NO;
 static BOOL gKeyEventLogging = NO;
 static BOOL gOrientationSyncEnabled = YES;
 
@@ -325,7 +332,9 @@ static void printUsageAndExit(const char *prog) {
     fprintf(stderr, "Accessibility:\n");
     fprintf(stderr, "  -O on|off  Observe iOS interface orientation and sync (default: on)\n");
     fprintf(stderr, "  -E on|off  Enable AssistiveTouch auto-activation (default: off)\n");
-    fprintf(stderr, "  -U on|off  Enable server-side cursor X (default: off)\n\n");
+    fprintf(stderr, "  -U on|off  Enable VNC framebuffer cursor (default: off)\n");
+    fprintf(stderr, "  -P on|off  Show physical-device pointer (jailbreak builds: on)\n");
+    fprintf(stderr, "  -J on|off  Experimental native virtual HID mouse (default: off)\n\n");
 
     fprintf(stderr, "Notifications:\n");
     fprintf(stderr, "  -i on|off  Single notification when first client connects (default: on)\n");
@@ -579,6 +588,12 @@ static void parseDaemonOptions(void) {
     NSNumber *cursorN = [prefs objectForKey:@"ServerCursor"];
     if ([cursorN isKindOfClass:[NSNumber class]])
         gCursorEnabled = cursorN.boolValue;
+    NSNumber *devicePointerN = [prefs objectForKey:@"DevicePointer"];
+    if ([devicePointerN isKindOfClass:[NSNumber class]])
+        gDevicePointerEnabled = devicePointerN.boolValue;
+    NSNumber *nativeMouseN = [prefs objectForKey:@"NativeMouse"];
+    if ([nativeMouseN isKindOfClass:[NSNumber class]])
+        gNativeMouseEnabled = nativeMouseN.boolValue;
     NSNumber *keyLogN = [prefs objectForKey:@"KeyLogging"];
     if ([keyLogN isKindOfClass:[NSNumber class]])
         gKeyEventLogging = keyLogN.boolValue;
@@ -823,6 +838,9 @@ static void parseDaemonOptions(void) {
                       gCursorEnabled ? @"YES" : @"NO", gOrientationSyncEnabled ? @"YES" : @"NO",
                       gOrientationFixQuad, gKeyEventLogging ? @"YES" : @"NO"];
 
+    [cfg appendFormat:@"devicePointer=%@ nativeMouse=%@ ",
+                      gDevicePointerEnabled ? @"YES" : @"NO", gNativeMouseEnabled ? @"YES" : @"NO"];
+
     // Wheel / input tuning
     [cfg appendFormat:@"wheel=%.1f natural=%@ mod=%s ", gWheelStepPx, gWheelNaturalDir ? @"YES" : @"NO",
                       (gModMapScheme == 1) ? "altcmd" : "std"];
@@ -1028,7 +1046,7 @@ static void parseCLI(int argc, const char *argv[]) {
 #pragma clang diagnostic pop
 
     int opt;
-    const char *optstr = "p:b:n:vA:c:C:s:F:W:w:NM:KU:O:o:I:i:H:D:e:k:B:T:Vh";
+    const char *optstr = "p:b:n:vA:c:C:s:F:W:w:NM:KE:U:P:J:O:o:I:i:H:D:e:k:B:T:Vh";
     optind = 1;
     while ((opt = getopt(__argc2, __argv2.data(), optstr)) != -1) {
         switch (opt) {
@@ -1230,6 +1248,24 @@ static void parseCLI(int argc, const char *argv[]) {
                 TVPrintError("Invalid -E value: %s (expected on|off|1|0|true|false)", val);
                 exit(EXIT_FAILURE);
             }
+            break;
+        }
+        case 'P':
+        case 'J': {
+            const char *val = optarg ? optarg : "";
+            BOOL enabled;
+            if (strcasecmp(val, "on") == 0 || strcmp(val, "1") == 0 || strcasecmp(val, "true") == 0)
+                enabled = YES;
+            else if (strcasecmp(val, "off") == 0 || strcmp(val, "0") == 0 || strcasecmp(val, "false") == 0)
+                enabled = NO;
+            else {
+                TVPrintError("Invalid -%c value: %s (expected on|off)", opt, val);
+                exit(EXIT_FAILURE);
+            }
+            if (opt == 'P')
+                gDevicePointerEnabled = enabled;
+            else
+                gNativeMouseEnabled = enabled;
             break;
         }
         case 'U': {
@@ -2112,6 +2148,7 @@ NS_INLINE CGPoint vncPointToDevicePoint(int vx, int vy) {
 // Per-client state stored in cl->clientData to avoid cross-client conflicts.
 typedef struct {
     int lastButtonMask;                // last received pointer button mask from this client
+    BOOL nativePointerActive;          // reset touch transitions if native HID falls back
     double wheelAccumPx;               // accumulated scroll in pixels (+down, -up) for this client
     BOOL wheelFlushScheduled;          // whether a flush is pending for this client
     BOOL isRepeaterClient;             // whether this client is a repeater
@@ -2275,14 +2312,26 @@ static void wheelScheduleFlush(rfbClientPtr cl, CGPoint anchorPoint, double dela
 }
 
 static void ptrAddEvent(int buttonMask, int x, int y, rfbClientPtr cl) {
-    if (gViewOnly)
+    if (gViewOnly || !cl || cl->viewOnly)
         return;
 
-    STHIDEventGenerator *gen = [STHIDEventGenerator sharedGenerator];
     CGPoint pt = vncPointToDevicePoint(x, y);
-
     TVClientState *st = tvGetClientState(cl);
-    int lastMask = st ? st->lastButtonMask : 0;
+    if (!st)
+        return;
+
+    if (TVNCDevicePointerUpdate(cl, pt, CGSizeMake(gSrcWidth, gSrcHeight),
+                                CGPointMake(x, y), CGSizeMake(gWidth, gHeight),
+                                (unsigned)buttonMask, gDevicePointerEnabled,
+                                gNativeMouseEnabled, gWheelNaturalDir)) {
+        st->nativePointerActive = YES;
+        st->lastButtonMask = buttonMask;
+        return;
+    }
+
+    STHIDEventGenerator *gen = [STHIDEventGenerator sharedGenerator];
+    int lastMask = st->nativePointerActive ? 0 : st->lastButtonMask;
+    st->nativePointerActive = NO;
 
     // Left button (bit 0)
     bool leftNow = (buttonMask & 1) != 0;
@@ -3093,6 +3142,7 @@ static BOOL gRestoreAssist = NO;
 #endif
 
 static void clientGoneHook(rfbClientPtr cl) {
+    TVNCDevicePointerDisconnect(cl);
     // Free per-client state
     TVClientState *st = tvGetClientState(cl);
     BOOL isRepeaterClient = NO;
@@ -3934,6 +3984,7 @@ static void installSignalHandlers(void) {
 
 static void installTerminationHandlers(void) {
     atexit_b(^(void) {
+        TVNCDevicePointerShutdown();
 #if !TARGET_OS_SIMULATOR
         if (gRestoreAssist) {
             gRestoreAssist = NO;
@@ -4053,6 +4104,8 @@ static void cleanupAndExit(int code) {
         rfbScreenCleanup(gScreen);
         gScreen = NULL;
     }
+
+    TVNCDevicePointerShutdown();
 
     // There’s no need to free other resources because we’re going to exit the process. Yay!
     exit(code);

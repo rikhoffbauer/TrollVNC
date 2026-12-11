@@ -222,3 +222,9 @@
 "Wheel Step (px)" = "滚轮步进（像素）";
 
 "Wheel Tuning" = "滚轮调校";
+
+"Device Pointer" = "设备指针";
+"Show Pointer on Device" = "在设备上显示指针";
+"Show a touch-through pointer on the physical iPad or iPhone while remotely controlling it. Requires the SpringBoard tweak and a respring after installation." = "远程控制时在 iPad 或 iPhone 的实际屏幕上显示不拦截触摸的指针。需要安装 SpringBoard 插件并注销一次。";
+"Native Mouse (Experimental)" = "原生鼠标（实验性）";
+"Experimental: use a native virtual HID mouse instead of touch gestures. Native pointer compatibility depends on iPadOS. If the HID API fails, touch controls and the device pointer are used instead." = "实验性：使用原生虚拟 HID 鼠标替代触摸手势。兼容性取决于 iPadOS。若 HID API 失败，则回退至触摸控制和设备指针。";

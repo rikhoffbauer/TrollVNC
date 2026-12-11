@@ -2,6 +2,13 @@
 
 All notable changes to TrollVNC are documented here.
 
+## [3.2-273] – 2026-12-11
+
+### Added
+- Optional physical-screen pointer for jailbreak installations, enabled by default; touch-through, orientation-aware, and hidden on disconnect or inactivity.
+- Experimental native HID mouse with automatic touch fallback on reported HID failures.
+- Build-time pointer protocol tests and validation that jailbreak packages contain the overlay tweak.
+
 ## [3.2] – 2026-04-19
 
 ### Added
