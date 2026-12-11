@@ -71,6 +71,8 @@ env:
 jobs:
   build:
     runs-on: macos-15
+    permissions:
+      contents: read
 
     strategy:
       fail-fast: false
@@ -80,6 +82,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Install dependencies
         run: |
@@ -94,3 +98,143 @@ jobs:
           repository: roothide/theos
           path: theos-roothide
           submodules: recursive
+
+      - name: Setup Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: "16.2"
+
+      - name: Install iOS SDKs
+        run: |
+          export THEOS="$GITHUB_WORKSPACE/theos-roothide"
+          cd "$THEOS"
+          ./bin/install-sdk iPhoneOS16.5
+          ./bin/install-sdk iPhoneOS14.5
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate Managed.plist (managed build)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.is_managed == true }}
+        env:
+          TVNC_DESKTOP_NAME: ${{ inputs.desktop_name }}
+          TVNC_PORT: ${{ inputs.port }}
+          TVNC_VIEW_ONLY: ${{ inputs.view_only }}
+          TVNC_SCALE: ${{ inputs.scale }}
+          TVNC_FRAME_RATE_SPEC: ${{ inputs.frame_rate_spec }}
+          TVNC_MODIFIER_MAP: ${{ inputs.modifier_map }}
+          TVNC_REVERSE_MODE: ${{ inputs.reverse_mode }}
+          TVNC_REVERSE_SOCKET: ${{ inputs.reverse_socket }}
+          TVNC_REVERSE_REPEATER_ID: ${{ inputs.reverse_repeater_id }}
+          TVNC_ENABLED: true
+          TVNC_CLIPBOARD_ENABLED: true
+          TVNC_SINGLE_NOTIF_ENABLED: true
+          TVNC_CLIENT_NOTIFS_ENABLED: true
+          TVNC_KEEPALIVE_SEC: 15
+          TVNC_ORIENTATION_SYNC: true
+          TVNC_NATURAL_SCROLL: false
+          TVNC_AUTO_ASSIST_ENABLED: false
+          TVNC_SERVER_CURSOR: false
+          TVNC_BONJOUR_ENABLED: false
+          TVNC_KEY_LOGGING: false
+          TVNC_FULL_PASSWORD: ${{ secrets.TVNC_FULL_PASSWORD }}
+          TVNC_VIEWONLY_PASSWORD: ${{ secrets.TVNC_VIEWONLY_PASSWORD }}
+        run: |
+          bash devkit/gen-managed-plist.sh
+
+      - name: Build package (${{ matrix.scheme }})
+        shell: bash
+        run: |
+          source "devkit/${{ matrix.scheme }}.sh"
+          FINALPACKAGE=1 gmake clean package
+
+      - name: Prepare and verify artifacts
+        shell: bash
+        env:
+          SCHEME: ${{ matrix.scheme }}
+        run: |
+          set -euo pipefail
+          mkdir -p "artifacts/dsym-$SCHEME" "artifacts/packages-$SCHEME"
+
+          if [ -d .theos/obj ]; then
+            find .theos/obj -name '*.dSYM' -exec cp -R {} "artifacts/dsym-$SCHEME/" \;
+          fi
+
+          if [ "$SCHEME" = bootstrap ]; then
+            extension=tipa
+          else
+            extension=deb
+          fi
+
+          shopt -s nullglob
+          packages=(packages/*."$extension")
+          if [ "${#packages[@]}" -eq 0 ]; then
+            echo "::error::No .$extension packages produced for $SCHEME"
+            exit 1
+          fi
+
+          for package in "${packages[@]}"; do
+            test -s "$package"
+            if [ "$extension" = tipa ]; then
+              unzip -tq "$package"
+              unzip -Z1 "$package" | grep -E '^Payload/[^/]+\.app/Info\.plist$'
+            else
+              ar -t "$package"
+              ar -p "$package" debian-binary | grep -Fx '2.0'
+              if command -v dpkg-deb >/dev/null 2>&1; then
+                dpkg-deb --info "$package"
+              fi
+            fi
+            cp "$package" "artifacts/packages-$SCHEME/"
+            shasum -a 256 "$package"
+          done
+
+      - name: Upload dSYM artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsym-${{ matrix.scheme }}
+          path: artifacts/dsym-${{ matrix.scheme }}
+          if-no-files-found: warn
+
+      - name: Upload package artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.scheme }}
+          path: artifacts/packages-${{ matrix.scheme }}
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download all package artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: packages-*
+          path: release-packages
+          merge-multiple: true
+
+      - name: Create release tag
+        id: tag
+        run: |
+          PACKAGE_VERSION=$(awk '$1 == "export" && $2 == "PACKAGE_VERSION" {print $4; exit}' Makefile)
+          test -n "$PACKAGE_VERSION"
+          echo "tag_name=v$PACKAGE_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.tag_name }}
+          target_commitish: ${{ github.sha }}
+          name: Release ${{ steps.tag.outputs.tag_name }}
+          body_path: CHANGELOG.md
+          files: release-packages/**/*
+          fail_on_unmatched_files: true
+          draft: false
+          prerelease: false
