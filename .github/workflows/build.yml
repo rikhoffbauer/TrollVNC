@@ -104,6 +104,25 @@ jobs:
         with:
           xcode-version: "16.2"
 
+      - name: Install iOS storyboard runtime (bootstrap)
+        if: ${{ matrix.scheme == 'bootstrap' }}
+        run: |
+          set -euo pipefail
+          sudo xcodebuild -runFirstLaunch
+          xcrun simctl list runtimes
+          if ! xcrun simctl list runtimes -j | python3 -c 'import json,sys; sys.exit(not any(r.get("isAvailable") and r.get("version") == "18.2" and r.get("identifier","").startswith("com.apple.CoreSimulator.SimRuntime.iOS-") for r in json.load(sys.stdin)["runtimes"]))'; then
+            for attempt in 1 2 3; do
+              if xcodebuild -downloadPlatform iOS -buildVersion 18.2; then
+                break
+              fi
+              if [ "$attempt" -eq 3 ]; then
+                exit 1
+              fi
+              sleep 15
+            done
+          fi
+          xcrun simctl list runtimes
+
       - name: Install iOS SDKs
         run: |
           export THEOS="$GITHUB_WORKSPACE/theos-roothide"
@@ -145,7 +164,7 @@ jobs:
         shell: bash
         run: |
           source "devkit/${{ matrix.scheme }}.sh"
-          FINALPACKAGE=1 gmake clean package
+          FINALPACKAGE=1 gmake clean package TARGET_XCPRETTY=
 
       - name: Prepare and verify artifacts
         shell: bash
